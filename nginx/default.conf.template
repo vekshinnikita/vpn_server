@@ -14,6 +14,22 @@ ssl_session_cache shared:TLS:10m;
 ssl_session_tickets off;
 
 server {
+    listen 80;
+    server_name ${DOMAIN};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://${DOMAIN}$request_uri;
+    }
+}
+
+server {
     listen 443 ssl default_server;
     ssl_reject_handshake on;
     return 444;

@@ -17,57 +17,27 @@ services:
     depends_on:
       - 3x-ui
     environment:
-      DOMAIN: ${DOMAIN:?Укажите DOMAIN в .env}
-      NGINX_ENVSUBST_FILTER: '^DOMAIN$'
+      DOMAIN: ${DOMAIN}
     ports:
-      - "127.0.0.1:8443:443/tcp"
+      - "80:80"
+      - "443:443"
     volumes:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - letsencrypt:/etc/letsencrypt:ro
-      - type: bind
-        source: ./nginx/40-reload-certificate.sh
-        target: /docker-entrypoint.d/40-reload-certificate.sh
-        read_only: true
-        bind:
-          create_host_path: false
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD", "nginx", "-t", "-q"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped
-    logging:
-      driver: local
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
 
   certbot:
-    image: ${CERTBOT_IMAGE:-certbot/dns-cloudflare:latest}
-    environment:
-      DOMAIN: ${DOMAIN:?Укажите DOMAIN в .env}
-      LE_EMAIL: ${LE_EMAIL:?Укажите LE_EMAIL в .env}
-    volumes:
-      - letsencrypt:/etc/letsencrypt
-      - type: bind
-        source: ./certbot/dns.ini
-        target: /run/secrets/certbot-dns.ini
-        read_only: true
-        bind:
-          create_host_path: false
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        trap 'exit 0' TERM INT
-        while :; do
-          certbot renew --non-interactive --cert-name "$$DOMAIN"
-          sleep 12h &
-          wait "$$!"
-        done
-    restart: unless-stopped
-    logging:
-      driver: local
+  image: certbot/certbot:latest
+  container_name: certbot
+  restart: unless-stopped
+  volumes:
+    - ./certbot/conf:/etc/letsencrypt
+    - ./certbot/www:/var/www/certbot
+  entrypoint: >
+    /bin/sh -c 'while true; do
+    certbot renew --quiet;
+    sleep 12h;
+    done'
 
 volumes:
   panel-data:
-  letsencrypt:
