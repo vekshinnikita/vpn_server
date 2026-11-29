@@ -1,0 +1,56 @@
+services:
+  3x-ui:
+    image: ghcr.io/mhsanaei/3x-ui:v3.11.0
+    environment:
+      XUI_PORT: "2053"
+      XUI_ENABLE_FAIL2BAN: "false"
+    volumes:
+      - panel-data:/etc/x-ui
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: local
+
+  nginx:
+    image: nginx:stable-alpine
+    depends_on:
+      - 3x-ui
+    environment:
+      DOMAIN: ${DOMAIN:?Укажите DOMAIN в .env}
+      NGINX_ENVSUBST_FILTER: '^DOMAIN$'
+    ports:
+      - "127.0.0.1:8443:443/tcp"
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "nginx", "-t", "-q"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: local
+
+  certbot:
+    image: certbot/certbot:latest
+    profiles: [tls]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+    command:
+      - certonly
+      - --manual
+      - --preferred-challenges=dns
+      - --keep-until-expiring
+      - --agree-tos
+      - --email=${LE_EMAIL:?Укажите LE_EMAIL в .env}
+      - --cert-name=${DOMAIN:?Укажите DOMAIN в .env}
+      - -d
+      - ${DOMAIN:?Укажите DOMAIN в .env}
+
+volumes:
+  panel-data:
+  letsencrypt:
