@@ -24,6 +24,12 @@ services:
     volumes:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - letsencrypt:/etc/letsencrypt:ro
+      - type: bind
+        source: ./nginx/40-reload-certificate.sh
+        target: /docker-entrypoint.d/40-reload-certificate.sh
+        read_only: true
+        bind:
+          create_host_path: false
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -36,20 +42,31 @@ services:
       driver: local
 
   certbot:
-    image: certbot/certbot:latest
-    profiles: [tls]
+    image: ${CERTBOT_IMAGE:-certbot/dns-cloudflare:latest}
+    environment:
+      DOMAIN: ${DOMAIN:?Укажите DOMAIN в .env}
+      LE_EMAIL: ${LE_EMAIL:?Укажите LE_EMAIL в .env}
     volumes:
       - letsencrypt:/etc/letsencrypt
-    command:
-      - certonly
-      - --manual
-      - --preferred-challenges=dns
-      - --keep-until-expiring
-      - --agree-tos
-      - --email=${LE_EMAIL:?Укажите LE_EMAIL в .env}
-      - --cert-name=${DOMAIN:?Укажите DOMAIN в .env}
-      - -d
-      - ${DOMAIN:?Укажите DOMAIN в .env}
+      - type: bind
+        source: ./certbot/dns.ini
+        target: /run/secrets/certbot-dns.ini
+        read_only: true
+        bind:
+          create_host_path: false
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        while :; do
+          certbot renew --non-interactive --cert-name "$$DOMAIN"
+          sleep 12h &
+          wait "$$!"
+        done
+    restart: unless-stopped
+    logging:
+      driver: local
 
 volumes:
   panel-data:

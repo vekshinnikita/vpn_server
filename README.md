@@ -31,15 +31,31 @@ sudo -v
 cp .env.example .env
 ```
 
-Укажите в `DOMAIN` доменное имя в нижнем регистре без схемы, порта и пути. В `LE_EMAIL` укажите почту для Certbot. Для выпуска сертификата нужен доступ к управлению DNS домена.
+Укажите в `DOMAIN` доменное имя в нижнем регистре без схемы, порта и пути. В `LE_EMAIL` укажите почту для Certbot.
+
+Certbot использует DNS-01, поэтому для выпуска и продления сертификата достаточно доступа к API DNS-провайдера. Для Cloudflare создайте токен с правом `Zone:DNS:Edit` для зоны домена. Создайте каталог `certbot` и сохраните токен в файле `certbot/dns.ini` с правами `600`.
+
+```ini
+dns_cloudflare_api_token = ВАШ_ТОКЕН
+```
+
+Если DNS обслуживает другой провайдер, задайте в `.env` `CERTBOT_IMAGE` с его плагином Certbot, подготовьте файл учётных данных в формате плагина и подставьте его параметры в команды выпуска и миграции. Путь к файлу внутри контейнера `/run/secrets/certbot-dns.ini`.
+
+Для нового сертификата выполните команды ниже. Если сертификат уже выпускался вручную, используйте команду из раздела [«Переход с ручного продления»](#переход-с-ручного-продления).
 
 ```bash
-docker compose run --rm certbot
-docker compose up -d --wait
+chmod +x nginx/40-reload-certificate.sh
+docker compose run --rm -T --entrypoint /bin/sh certbot -c '
+  exec certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" \
+    --dns-cloudflare --dns-cloudflare-credentials /run/secrets/certbot-dns.ini \
+    --dns-cloudflare-propagation-seconds 60 --keep-until-expiring \
+    --cert-name "$DOMAIN" -d "$DOMAIN"
+' &&
+docker compose up -d --wait &&
 docker compose logs 3x-ui
 ```
 
-Certbot покажет имя и значение TXT-записи. Добавьте её у DNS-провайдера, дождитесь распространения записи и продолжите выпуск в Certbot. Схема DNS-01 работает при закрытых внешних портах 80 и 443. На новой базе 3x-ui записывает сгенерированные данные входа в журнал контейнера.
+Certbot создаёт и удаляет TXT-записи автоматически. На новой базе 3x-ui записывает сгенерированные данные входа в журнал контейнера.
 
 ## 3. Открыть панель
 
@@ -55,14 +71,20 @@ Certbot покажет имя и значение TXT-записи. Добавь
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8443:127.0.0.1:8443 -p 49167 vekshin@SERVER_IP
 ```
 
-## Продление сертификата
+## Переход с ручного продления
 
-Перед истечением срока сертификата снова запустите Certbot и обновите TXT-запись. После успешного продления Nginx прочитает новый сертификат при перезагрузке конфигурации.
+Обновите `compose.yaml` и каталог `nginx` в существующем каталоге проекта, чтобы использовать тот же том `letsencrypt`. Настройте DNS-токен как в разделе 2. Certbot проверит DNS через тестовый сервер Let's Encrypt и сохранит параметры продления для текущего сертификата.
 
 ```bash
-docker compose run --rm certbot &&
-  docker compose exec -T nginx nginx -t &&
-  docker compose exec -T nginx nginx -s reload
+chmod +x nginx/40-reload-certificate.sh
+docker compose run --rm -T --entrypoint /bin/sh certbot -c '
+  exec certbot reconfigure --non-interactive --agree-tos --email "$LE_EMAIL" \
+    --dns-cloudflare --dns-cloudflare-credentials /run/secrets/certbot-dns.ini \
+    --dns-cloudflare-propagation-seconds 60 --cert-name "$DOMAIN"
+' &&
+docker compose up -d --wait
 ```
+
+Certbot проверяет срок действия при запуске и каждые 12 часов. После продления Nginx обнаруживает новый сертификат в течение 30 секунд и перечитывает конфигурацию. Журнал продления доступен через `docker compose logs certbot`.
 
 База панели и сертификаты хранятся в Docker-томах `panel-data` и `letsencrypt`. Команда `docker compose down -v` удалит оба тома вместе с данными.
