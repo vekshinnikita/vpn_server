@@ -12,8 +12,119 @@ die() {
     exit 1
 }
 
+read_swap_size() {
+    local env_file=$1 size=0
+    if [[ -e $env_file ]]; then
+        [[ -f $env_file && -r $env_file ]] || die "Не удалось прочитать $env_file."
+        size=$(awk '
+            BEGIN { size = "0" }
+            /^[[:blank:]]*(export[[:blank:]]+)?SWAP_SIZE_MB[[:blank:]]*=/ {
+                sub(/^[^=]*=[[:blank:]]*/, "")
+                sub(/[[:blank:]]+#.*$/, "")
+                sub(/[[:space:]]+$/, "")
+                size = $0
+            }
+            END { print size }
+        ' "$env_file")
+    fi
+    case "$size" in
+        \"*\"|\'*\') size=${size:1:-1} ;;
+    esac
+    [[ $size =~ ^[0-9]{1,12}$ ]] || die 'SWAP_SIZE_MB должен быть целым числом МиБ, начиная с 0.'
+    printf '%s\n' "$(( 10#$size ))"
+}
+
+swap_is_active() {
+    awk -v file="$1" 'NR > 1 && $1 == file { active = 1 } END { exit !active }' /proc/swaps
+}
+
+configure_swap() (
+    local size=$1 swap_file=/swapfile-vpn fstab=/etc/fstab
+    local size_bytes=$(( size * 1024 * 1024 )) current_bytes=0 entry available
+    local staging= fstab_update= was_active=false replacing=false committed=false
+
+    [[ $size != 0 ]] || return 0
+    fstab=$(readlink -f -- "$fstab")
+    entry=$(awk -v file="$swap_file" '$1 == file { print "type=" $3 }' "$fstab")
+    [[ -z $entry || $entry == type=swap ]] || die "Проверьте записи для $swap_file в $fstab."
+
+    if [[ -e $swap_file || -L $swap_file ]]; then
+        [[ -f $swap_file && ! -L $swap_file && $(stat -c '%u:%h' -- "$swap_file") == 0:1 &&
+            $(blkid -p -s TYPE -o value -- "$swap_file") == swap ]] ||
+            die "$swap_file уже существует. Ожидался обычный swap-файл владельца root."
+        chmod 0600 -- "$swap_file"
+        current_bytes=$(stat -c %s -- "$swap_file")
+    fi
+
+    cleanup_swap() {
+        if [[ -n $fstab_update ]]; then
+            rm -f -- "$fstab_update"
+        fi
+        [[ -n $staging ]] || return 0
+        if ! $committed; then
+            if $replacing; then
+                if swap_is_active "$swap_file" && ! swapoff -- "$swap_file"; then
+                    printf 'Не удалось отключить новый swap. Временный каталог сохранён: %s\n' "$staging" >&2
+                    return 0
+                fi
+                rm -f -- "$swap_file"
+            fi
+            if [[ -f $staging/previous ]] && ! mv -T -- "$staging/previous" "$swap_file"; then
+                printf 'Прежний swap сохранён в %s/previous\n' "$staging" >&2
+                return 0
+            fi
+            if $was_active && ! swap_is_active "$swap_file"; then
+                swapon -- "$swap_file" || printf 'Не удалось снова включить %s\n' "$swap_file" >&2
+            fi
+        fi
+        rm -f -- "$staging/new" "$staging/previous"
+        rmdir -- "$staging"
+    }
+    trap cleanup_swap EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    if [[ -z $entry ]]; then
+        fstab_update=$(mktemp -- "$fstab.XXXXXXXX")
+        cp -p -- "$fstab" "$fstab_update"
+        printf '\n%s none swap sw 0 0\n' "$swap_file" >> "$fstab_update"
+    fi
+
+    if (( current_bytes != size_bytes )); then
+        available=$(df -Pm -- "${swap_file%/*}/" | awk 'NR == 2 { print $4 }')
+        (( available >= size )) || die "Для нового swap-файла нужно $size МиБ свободного места."
+        staging=$(mktemp -d -- "$swap_file.XXXXXXXX")
+        install -m 0600 /dev/null "$staging/new"
+        if [[ $(stat -f -c %T -- "$staging") == btrfs ]]; then
+            chattr +C "$staging/new"
+        fi
+        dd if=/dev/zero of="$staging/new" bs=1M count="$size" status=none
+        mkswap "$staging/new" >/dev/null
+        if swap_is_active "$swap_file"; then
+            was_active=true
+            swapoff -- "$swap_file" || die "Не удалось отключить $swap_file для изменения размера."
+        fi
+        if (( current_bytes > 0 )); then
+            mv -T -- "$swap_file" "$staging/previous"
+        fi
+        replacing=true
+        mv -T -- "$staging/new" "$swap_file"
+    fi
+
+    if ! swap_is_active "$swap_file"; then
+        swapon -- "$swap_file" || die "Не удалось включить $swap_file."
+    fi
+    if [[ -n $fstab_update ]]; then
+        mv -fT -- "$fstab_update" "$fstab"
+    fi
+    committed=true
+    printf 'Swap: %s, %s МиБ.\n' "$swap_file" "$size"
+)
+
 if [[ ${1:-} == --help ]]; then
     printf 'Использование: sudo %s /путь/к/публичному-ключу.pub\n' "$0"
+    printf 'SWAP_SIZE_MB в файле .env рядом со скриптом задаёт размер swap в МиБ (0 пропускает настройку).\n'
     exit 0
 fi
 
@@ -41,6 +152,9 @@ read -r key_type key_data _ <<< "$key_line"
 [[ -n $key_data ]] || die 'В файле отсутствуют данные публичного SSH-ключа.'
 ssh-keygen -l -f <(printf '%s %s\n' "$key_type" "$key_data") >/dev/null ||
     die 'Неверный публичный SSH-ключ.'
+
+swap_size=$(read_swap_size "$(dirname -- "${BASH_SOURCE[0]}")/.env")
+configure_swap "$swap_size"
 
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 apt_options=(-o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
