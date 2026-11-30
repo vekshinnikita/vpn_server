@@ -1,0 +1,13 @@
+{
+  "remark": "VLESS XHTTP REALITY packet-up",
+  "enable": true,
+  "listen": "0.0.0.0",
+  "port": 10443,
+  "protocol": "vless",
+  "tag": "in-10443-tcp",
+  "trafficReset": "never",
+  "disableFlow": true,
+  "settings": "{\n  \"clients\": [\n    {\n      \"id\": \"${CLIENT_ID}\",\n      \"email\": \"assets-client\",\n      \"enable\": true,\n      \"subId\": \"${SUB_ID}\",\n      \"flow\": \"\"\n    }\n  ],\n  \"decryption\": \"none\",\n  \"encryption\": \"none\"\n}",
+  "streamSettings": "{\n  \"network\": \"xhttp\",\n  \"security\": \"reality\",\n  \"realitySettings\": {\n    \"show\": false,\n    \"target\": \"nginx:8443\",\n    \"xver\": 1,\n    \"serverNames\": [\n      \"assets.${DOMAIN}\"\n    ],\n    \"privateKey\": \"${PRIVATE_KEY}\",\n    \"shortIds\": [\n      \"${SHORT_ID}\"\n    ],\n    \"settings\": {\n      \"serverName\": \"assets.${DOMAIN}\",\n      \"publicKey\": \"${PUBLIC_KEY}\",\n      \"fingerprint\": \"chrome\",\n      \"spiderX\": \"/\"\n    }\n  },\n  \"sockopt\": {\n    \"acceptProxyProtocol\": true\n  },\n  \"xhttpSettings\": {\n    \"mode\": \"packet-up\",\n    \"path\": \"/assets/${PATH_ID}/\"\n  },\n  \"externalProxy\": [\n    {\n      \"dest\": \"assets.${DOMAIN}\",\n      \"port\": 443,\n      \"forceTls\": \"same\",\n      \"sni\": \"assets.${DOMAIN}\"\n    }\n  ]\n}",
+  "sniffing": "{\n  \"enabled\": false,\n  \"destOverride\": []\n}"
+}

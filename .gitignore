@@ -1,2 +1,5 @@
 .env
 certbot/dns.ini
+certbot/conf/
+certbot/www/
+inbounds/generated/

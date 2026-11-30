@@ -1,0 +1,10 @@
+upstream vless_raw_reality_vision {
+    zone vless_raw_reality_vision 64k;
+    server 3x-ui:13443 resolve;
+}
+
+server {
+    listen 443;
+    server_name edge.${DOMAIN};
+    proxy_pass vless_raw_reality_vision;
+}

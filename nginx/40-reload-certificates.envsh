@@ -1,0 +1,18 @@
+#!/bin/sh
+
+for arg do
+    case "$arg" in
+        -t|-T|-V|-v|-s) return 0 ;;
+    esac
+done
+
+certificate="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+previous=$(readlink "$certificate" || true)
+
+while sleep 30; do
+    current=$(readlink "$certificate") || continue
+    [ "$current" != "$previous" ] || continue
+    if nginx -t && nginx -s reload; then
+        previous=$current
+    fi
+done &

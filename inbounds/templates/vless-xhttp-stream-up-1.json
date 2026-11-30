@@ -1,0 +1,13 @@
+{
+  "remark": "VLESS XHTTP REALITY stream-up 1",
+  "enable": true,
+  "listen": "0.0.0.0",
+  "port": 11443,
+  "protocol": "vless",
+  "tag": "in-11443-tcp",
+  "trafficReset": "never",
+  "disableFlow": true,
+  "settings": "{\n  \"clients\": [\n    {\n      \"id\": \"${CLIENT_ID}\",\n      \"email\": \"media-client\",\n      \"enable\": true,\n      \"subId\": \"${SUB_ID}\",\n      \"flow\": \"\"\n    }\n  ],\n  \"decryption\": \"none\",\n  \"encryption\": \"none\"\n}",
+  "streamSettings": "{\n  \"network\": \"xhttp\",\n  \"security\": \"reality\",\n  \"realitySettings\": {\n    \"show\": false,\n    \"target\": \"nginx:8443\",\n    \"xver\": 1,\n    \"serverNames\": [\n      \"media.${DOMAIN}\"\n    ],\n    \"privateKey\": \"${PRIVATE_KEY}\",\n    \"shortIds\": [\n      \"${SHORT_ID}\"\n    ],\n    \"settings\": {\n      \"serverName\": \"media.${DOMAIN}\",\n      \"publicKey\": \"${PUBLIC_KEY}\",\n      \"fingerprint\": \"chrome\",\n      \"spiderX\": \"/\"\n    }\n  },\n  \"sockopt\": {\n    \"acceptProxyProtocol\": true\n  },\n  \"xhttpSettings\": {\n    \"mode\": \"stream-up\",\n    \"path\": \"/media/${PATH_ID}/\"\n  },\n  \"externalProxy\": [\n    {\n      \"dest\": \"media.${DOMAIN}\",\n      \"port\": 443,\n      \"forceTls\": \"same\",\n      \"sni\": \"media.${DOMAIN}\"\n    }\n  ]\n}",
+  "sniffing": "{\n  \"enabled\": false,\n  \"destOverride\": []\n}"
+}

@@ -1,0 +1,10 @@
+upstream vless_xhttp_stream_up_1 {
+    zone vless_xhttp_stream_up_1 64k;
+    server 3x-ui:11443 resolve;
+}
+
+server {
+    listen 443;
+    server_name media.${DOMAIN};
+    proxy_pass vless_xhttp_stream_up_1;
+}

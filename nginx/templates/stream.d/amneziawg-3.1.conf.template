@@ -1,0 +1,13 @@
+upstream amneziawg {
+    zone amneziawg 64k;
+    server 3x-ui:443 resolve;
+}
+
+server {
+    listen 443 udp reuseport;
+    ssl_preread off;
+    proxy_protocol off;
+    proxy_socket_keepalive off;
+    proxy_timeout 2m;
+    proxy_pass amneziawg;
+}

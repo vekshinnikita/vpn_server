@@ -1,0 +1,14 @@
+{
+  "remark": "AmneziaWG 3.1",
+  "enable": true,
+  "listen": "0.0.0.0",
+  "port": 443,
+  "protocol": "amneziawg",
+  "tag": "in-443-udp",
+  "trafficReset": "never",
+  "shareAddrStrategy": "custom",
+  "shareAddr": "${DOMAIN}",
+  "settings": "{\n  \"server\": {\n    \"privateKey\": \"${PRIVATE_KEY}\",\n    \"publicKey\": \"${PUBLIC_KEY}\",\n    \"subnetIp\": \"10.8.1.0\",\n    \"subnetCidr\": 24,\n    \"mtu\": 1320,\n    \"primaryDns\": \"1.1.1.1\",\n    \"secondaryDns\": \"9.9.9.9\",\n    \"kernelMode\": false,\n    \"ipv6Enabled\": false,\n    \"headerProtectionKey\": \"${HEADER_KEY}\",\n    \"randomTrailers\": true,\n    \"disableCookies\": false\n  },\n  \"clients\": [\n    {\n      \"email\": \"amneziawg-client\",\n      \"enable\": true,\n      \"subId\": \"${SUB_ID}\",\n      \"privateKey\": \"${AWG_CLIENT_PRIVATE_KEY}\",\n      \"publicKey\": \"${AWG_CLIENT_PUBLIC_KEY}\",\n      \"preSharedKey\": \"${AWG_PRESHARED_KEY}\",\n      \"allowedIPs\": [\n        \"10.8.1.2/32\"\n      ],\n      \"keepAlive\": 25\n    }\n  ]\n}",
+  "streamSettings": "",
+  "sniffing": "{\n  \"enabled\": false,\n  \"destOverride\": []\n}"
+}

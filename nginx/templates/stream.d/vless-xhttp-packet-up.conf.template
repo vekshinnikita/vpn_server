@@ -1,0 +1,10 @@
+upstream vless_xhttp_packet_up {
+    zone vless_xhttp_packet_up 64k;
+    server 3x-ui:10443 resolve;
+}
+
+server {
+    listen 443;
+    server_name assets.${DOMAIN};
+    proxy_pass vless_xhttp_packet_up;
+}

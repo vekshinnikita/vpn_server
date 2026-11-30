@@ -1,0 +1,12 @@
+{
+  "remark": "VLESS RAW REALITY Vision",
+  "enable": true,
+  "listen": "0.0.0.0",
+  "port": 13443,
+  "protocol": "vless",
+  "tag": "in-13443-tcp",
+  "trafficReset": "never",
+  "settings": "{\n  \"clients\": [\n    {\n      \"id\": \"${CLIENT_ID}\",\n      \"email\": \"edge-client\",\n      \"enable\": true,\n      \"subId\": \"${SUB_ID}\",\n      \"flow\": \"xtls-rprx-vision\"\n    }\n  ],\n  \"decryption\": \"none\",\n  \"encryption\": \"none\"\n}",
+  "streamSettings": "{\n  \"network\": \"tcp\",\n  \"security\": \"reality\",\n  \"realitySettings\": {\n    \"show\": false,\n    \"target\": \"nginx:8443\",\n    \"xver\": 1,\n    \"serverNames\": [\n      \"edge.${DOMAIN}\"\n    ],\n    \"privateKey\": \"${PRIVATE_KEY}\",\n    \"shortIds\": [\n      \"${SHORT_ID}\"\n    ],\n    \"settings\": {\n      \"serverName\": \"edge.${DOMAIN}\",\n      \"publicKey\": \"${PUBLIC_KEY}\",\n      \"fingerprint\": \"chrome\",\n      \"spiderX\": \"/\"\n    }\n  },\n  \"sockopt\": {\n    \"acceptProxyProtocol\": true\n  },\n  \"tcpSettings\": {\n    \"header\": {\n      \"type\": \"none\"\n    }\n  },\n  \"externalProxy\": [\n    {\n      \"dest\": \"edge.${DOMAIN}\",\n      \"port\": 443,\n      \"forceTls\": \"same\",\n      \"sni\": \"edge.${DOMAIN}\"\n    }\n  ]\n}",
+  "sniffing": "{\n  \"enabled\": false,\n  \"destOverride\": []\n}"
+}

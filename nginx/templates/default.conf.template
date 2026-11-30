@@ -1,0 +1,45 @@
+server {
+    listen 80 default_server;
+    server_name _;
+    return 404;
+}
+
+server {
+    listen 80;
+    server_name ${DOMAIN} assets.${DOMAIN} media.${DOMAIN} sync.${DOMAIN} edge.${DOMAIN};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 8443 ssl proxy_protocol default_server;
+    ssl_reject_handshake on;
+    return 404;
+}
+
+# TLS target for REALITY and ordinary HTTPS clients. This port is private to Docker.
+server {
+    listen 8443 ssl proxy_protocol;
+    http2 on;
+    server_name ${DOMAIN} assets.${DOMAIN} media.${DOMAIN} sync.${DOMAIN} edge.${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+    location = / {
+        default_type text/plain;
+        return 200 "OK\n";
+    }
+
+    location / {
+        return 404;
+    }
+}

@@ -9,11 +9,19 @@ source .env
 : "${DOMAIN:?DOMAIN не указан в .env}"
 : "${EMAIL:?EMAIL не указан в .env}"
 
-docker compose run --rm \
-  -p 80:80 \
+ports=()
+authenticator=(--webroot --webroot-path /var/www/certbot)
+running_services=$(docker compose ps --status running --services nginx)
+if [[ "$running_services" != nginx ]]; then
+  ports=(-p 80:80)
+  authenticator=(--standalone)
+fi
+
+docker compose run --rm --no-deps -T "${ports[@]}" \
   --entrypoint certbot certbot certonly \
-  --standalone \
-  -d "$DOMAIN" \
+  "${authenticator[@]}" \
+  --cert-name "$DOMAIN" --expand \
+  -d "$DOMAIN" -d "assets.$DOMAIN" -d "media.$DOMAIN" -d "sync.$DOMAIN" -d "edge.$DOMAIN" \
   --email "$EMAIL" \
   --agree-tos \
   --non-interactive
