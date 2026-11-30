@@ -1,0 +1,5 @@
+server {
+    listen 443;
+    server_name sub.${DOMAIN};
+    proxy_pass 127.0.0.1:8444;
+}

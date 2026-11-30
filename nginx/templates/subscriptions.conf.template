@@ -1,0 +1,73 @@
+upstream subscriptions {
+    zone subscriptions 64k;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    server 3x-ui:2096 resolve;
+}
+
+limit_req_zone $binary_remote_addr zone=subscription_requests:2m rate=60r/m;
+
+server {
+    listen 80;
+    server_name sub.${DOMAIN};
+    access_log off;
+    error_log /dev/null;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+server {
+    listen 127.0.0.1:8444 ssl proxy_protocol;
+    http2 on;
+    server_name sub.${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+    set_real_ip_from 127.0.0.1;
+    real_ip_header proxy_protocol;
+
+    # The subscription ID is a credential embedded in the request URI.
+    access_log off;
+    error_log /dev/null;
+
+    if ($host != sub.${DOMAIN}) {
+        return 421;
+    }
+
+    location ~ ^/s/[^/]+$ {
+        if ($request_method !~ ^(GET|HEAD)$) {
+            add_header Allow "GET, HEAD" always;
+            return 405;
+        }
+        if ($args != "") {
+            return 404;
+        }
+
+        limit_req zone=subscription_requests burst=20 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://subscriptions;
+        proxy_cache off;
+        proxy_set_header Accept text/plain;
+        proxy_set_header Host $host;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Real-IP $remote_addr;
+        add_header Referrer-Policy no-referrer always;
+    }
+
+    location / {
+        return 404;
+    }
+}

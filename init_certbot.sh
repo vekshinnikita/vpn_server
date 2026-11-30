@@ -22,6 +22,7 @@ docker compose run --rm --no-deps -T "${ports[@]}" \
   "${authenticator[@]}" \
   --cert-name "$DOMAIN" --expand \
   -d "$DOMAIN" -d "assets.$DOMAIN" -d "media.$DOMAIN" -d "sync.$DOMAIN" -d "edge.$DOMAIN" \
+  -d "sub.$DOMAIN" \
   --email "$EMAIL" \
   --agree-tos \
   --non-interactive

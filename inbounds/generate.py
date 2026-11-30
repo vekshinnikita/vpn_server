@@ -71,7 +71,7 @@ def render(source, domain):
         "DOMAIN": domain,
         "PRIVATE_KEY": private,
         "PUBLIC_KEY": public,
-        "SUB_ID": secrets.token_hex(8),
+        "SUB_ID": secrets.token_hex(16),
     }
     if wireguard:
         client_private, client_public = x25519_keypair(wireguard=True)
