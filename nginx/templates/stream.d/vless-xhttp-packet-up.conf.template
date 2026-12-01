@@ -5,6 +5,6 @@ upstream vless_xhttp_packet_up {
 
 server {
     listen 443;
-    server_name assets.${DOMAIN};
+    server_name max.ru;
     proxy_pass vless_xhttp_packet_up;
 }
