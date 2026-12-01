@@ -5,6 +5,6 @@ upstream vless_xhttp_stream_one {
 
 server {
     listen 443;
-    server_name sync.${DOMAIN};
+    server_name help.max.ru;
     proxy_pass vless_xhttp_stream_one;
 }

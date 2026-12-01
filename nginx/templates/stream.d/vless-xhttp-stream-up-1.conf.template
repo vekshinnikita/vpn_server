@@ -5,6 +5,6 @@ upstream vless_xhttp_stream_up_1 {
 
 server {
     listen 443;
-    server_name media.${DOMAIN};
+    server_name go.max.ru;
     proxy_pass vless_xhttp_stream_up_1;
 }
