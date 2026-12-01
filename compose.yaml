@@ -8,11 +8,11 @@ services:
       - "127.0.0.1:2053:2053"
     volumes:
       - panel-data:/etc/x-ui
+      - ./certbot/conf:/etc/letsencrypt
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt
+
     logging:
       driver: local
 
